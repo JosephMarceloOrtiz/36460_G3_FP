@@ -1,0 +1,188 @@
+#include <stdio.h>
+#include <string.h>
+
+#define MAX_PRODUCTOS 50
+
+typedef struct {
+    char nombre[50];
+    int cantidad;
+    int stock_minimo;
+    int dia_cad;
+    int mes_cad;
+    int anio_cad;
+} Producto;
+
+Producto inventario[MAX_PRODUCTOS];
+int total = 0;
+
+void limpiarBuffer() {
+    int c;
+    while ((c = getchar()) != '\n' && c != EOF) {}
+}
+
+void registrarProducto() {
+    if (total >= MAX_PRODUCTOS) {
+        printf("Inventario lleno.\n");
+        return;
+    }
+
+    Producto p;
+    printf("\n--- Registrar producto ---\n");
+    printf("Nombre: ");
+    limpiarBuffer();
+    fgets(p.nombre, sizeof(p.nombre), stdin);
+    p.nombre[strcspn(p.nombre, "\n")] = '\0';
+
+    printf("Cantidad: ");
+    scanf("%d", &p.cantidad);
+
+    printf("Stock minimo: ");
+    scanf("%d", &p.stock_minimo);
+
+    printf("Fecha de caducidad (dia mes anio): ");
+    scanf("%d %d %d", &p.dia_cad, &p.mes_cad, &p.anio_cad);
+
+    inventario[total] = p;
+    total++;
+    printf("Producto agregado.\n");
+}
+
+void consultarProductos() {
+    if (total == 0) {
+        printf("\nNo hay productos registrados.\n");
+        return;
+    }
+
+    printf("\n--- Lista de productos ---\n");
+    for (int i = 0; i < total; i++) {
+        printf("%d. %s | Cant: %d | Min: %d | Cad: %02d/%02d/%04d\n",
+               i + 1,
+               inventario[i].nombre,
+               inventario[i].cantidad,
+               inventario[i].stock_minimo,
+               inventario[i].dia_cad,
+               inventario[i].mes_cad,
+               inventario[i].anio_cad);
+    }
+}
+
+void actualizarInventario() {
+    if (total == 0) {
+        printf("\nNo hay productos para actualizar.\n");
+        return;
+    }
+
+    char buscado[50];
+    printf("\nNombre del producto: ");
+    limpiarBuffer();
+    fgets(buscado, sizeof(buscado), stdin);
+    buscado[strcspn(buscado, "\n")] = '\0';
+
+    int pos = -1;
+    for (int i = 0; i < total; i++) {
+        if (strcmp(inventario[i].nombre, buscado) == 0) {
+            pos = i;
+            break;
+        }
+    }
+
+    if (pos == -1) {
+        printf("Producto no encontrado.\n");
+        return;
+    }
+
+    int tipo, cant;
+    printf("1. Entrada  2. Salida: ");
+    scanf("%d", &tipo);
+    printf("Cantidad: ");
+    scanf("%d", &cant);
+
+    if (tipo == 1) {
+        inventario[pos].cantidad += cant;
+        printf("Nueva cantidad: %d\n", inventario[pos].cantidad);
+    } else if (tipo == 2) {
+        if (cant > inventario[pos].cantidad) {
+            printf("No hay suficiente stock.\n");
+        } else {
+            inventario[pos].cantidad -= cant;
+            printf("Nueva cantidad: %d\n", inventario[pos].cantidad);
+        }
+    } else {
+        printf("Opcion no valida.\n");
+    }
+}
+
+void revisarCaducidad() {
+    int dia_hoy, mes_hoy, anio_hoy;
+    printf("\nIngrese la fecha de hoy (dia mes anio): ");
+    scanf("%d %d %d", &dia_hoy, &mes_hoy, &anio_hoy);
+
+    int f_hoy = anio_hoy * 10000 + mes_hoy * 100 + dia_hoy;
+    int hay = 0;
+
+    printf("\n--- Revision de caducidad ---\n");
+    for (int i = 0; i < total; i++) {
+        int f_cad = inventario[i].anio_cad * 10000 + inventario[i].mes_cad * 100 + inventario[i].dia_cad;
+        if (f_cad < f_hoy) {
+            printf("VENCIDO: %s (%02d/%02d/%04d)\n",
+                   inventario[i].nombre,
+                   inventario[i].dia_cad,
+                   inventario[i].mes_cad,
+                   inventario[i].anio_cad);
+            hay = 1;
+        } else if (f_cad == f_hoy) {
+            printf("VENCE HOY: %s\n", inventario[i].nombre);
+            hay = 1;
+        }
+    }
+
+    if (!hay) {
+        printf("No hay productos vencidos a la fecha ingresada.\n");
+    }
+}
+
+void revisarStockBajo() {
+    int hay = 0;
+    printf("\n--- Existencias bajas ---\n");
+    for (int i = 0; i < total; i++) {
+        if (inventario[i].cantidad < inventario[i].stock_minimo) {
+            printf("STOCK BAJO: %s (Actual: %d, Minimo: %d)\n",
+                   inventario[i].nombre,
+                   inventario[i].cantidad,
+                   inventario[i].stock_minimo);
+            hay = 1;
+        }
+    }
+
+    if (!hay) {
+        printf("Todo el inventario esta por encima o en el stock minimo.\n");
+    }
+}
+
+int main() {
+    int op;
+
+    do {
+        printf("\n====== INVENTARIO ======\n");
+        printf("1. Registrar producto\n");
+        printf("2. Consultar productos\n");
+        printf("3. Actualizar inventario\n");
+        printf("4. Revisar caducidad\n");
+        printf("5. Revisar existencias bajas\n");
+        printf("6. Salir\n");
+        printf("Opcion: ");
+        scanf("%d", &op);
+
+        switch (op) {
+            case 1: registrarProducto(); break;
+            case 2: consultarProductos(); break;
+            case 3: actualizarInventario(); break;
+            case 4: revisarCaducidad(); break;
+            case 5: revisarStockBajo(); break;
+            case 6: printf("Saliendo...\n"); break;
+            default: printf("Opcion invalida.\n");
+        }
+    } while (op != 6);
+
+    return 0;
+}
