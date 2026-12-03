@@ -1,0 +1,351 @@
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <time.h>
+
+#define MAX_PRODUCTOS 100
+#define DIAS_ALERTA_CADUCIDAD 7
+
+typedef struct {
+    char codigo[20];
+    char nombre[50];
+    int cantidad;
+    int stock_minimo;
+    int dia_cad;
+    int mes_cad;
+    int anio_cad;
+} Producto;
+
+Producto inventario[MAX_PRODUCTOS];
+int total_productos = 0;
+
+/* Limpia el buffer de entrada para evitar bucles infinitos */
+void limpiarBuffer() {
+    int c;
+    while ((c = getchar()) != '\n' && c != EOF);
+}
+
+/* Lee una cadena de texto de forma segura */
+void leerCadena(char *buffer, int tam) {
+    if (fgets(buffer, tam, stdin) != NULL) {
+        size_t len = strlen(buffer);
+        if (len > 0 && buffer[len - 1] == '\n') {
+            buffer[len - 1] = '\0';
+        }
+    }
+}
+
+/* Lee un numero entero con validacion de formato */
+int leerEntero(const char *mensaje) {
+    int valor;
+    while (1) {
+        printf("%s", mensaje);
+        if (scanf("%d", &valor) == 1) {
+            limpiarBuffer();
+            return valor;
+        } else {
+            printf("[ERROR] Entrada invalida. Por favor ingrese un numero entero.\n");
+            limpiarBuffer();
+        }
+    }
+}
+
+/* Busca un producto por codigo y retorna su indice (-1 si no existe) */
+int buscarIndicePorCodigo(const char *codigo) {
+    for (int i = 0; i < total_productos; i++) {
+        if (strcmp(inventario[i].codigo, codigo) == 0) {
+            return i;
+        }
+    }
+    return -1;
+}
+
+/* Valida que la fecha ingresada sea calendariamente correcta */
+int esFechaValida(int d, int m, int a) {
+    if (a < 2000 || a > 2100 || m < 1 || m > 12 || d < 1) return 0;
+    int dias_mes[] = {0, 31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31};
+    if ((a % 4 == 0 && a % 100 != 0) || (a % 400 == 0)) {
+        dias_mes[2] = 29;
+    }
+    return d <= dias_mes[m];
+}
+
+/* Calcula los dias restantes desde la fecha actual hasta la caducidad */
+int diasHastaCaducidad(int d, int m, int a) {
+    time_t ahora = time(NULL);
+    struct tm *tm_actual = localtime(&ahora);
+
+    struct tm hoy = {0};
+    hoy.tm_year = tm_actual->tm_year;
+    hoy.tm_mon = tm_actual->tm_mon;
+    hoy.tm_mday = tm_actual->tm_mday;
+
+    struct tm cad = {0};
+    cad.tm_year = a - 1900;
+    cad.tm_mon = m - 1;
+    cad.tm_mday = d;
+
+    time_t t_hoy = mktime(&hoy);
+    time_t t_cad = mktime(&cad);
+
+    double segundos = difftime(t_cad, t_hoy);
+    return (int)(segundos / (60 * 60 * 24));
+}
+
+/* REQ002: Registro de nuevos productos */
+void registrarProducto() {
+    if (total_productos >= MAX_PRODUCTOS) {
+        printf("\n[ERROR] Capacidad maxima del inventario alcanzada (%d productos).\n", MAX_PRODUCTOS);
+        return;
+    }
+
+    Producto nuevo;
+    printf("\n--- REGISTRO DE PRODUCTO ---\n");
+    printf("Ingrese codigo del producto: ");
+    leerCadena(nuevo.codigo, sizeof(nuevo.codigo));
+
+    if (strlen(nuevo.codigo) == 0) {
+        printf("[ERROR] El codigo no puede estar vacio.\n");
+        return;
+    }
+    if (buscarIndicePorCodigo(nuevo.codigo) != -1) {
+        printf("[ERROR] Ya existe un producto con el codigo '%s'.\n", nuevo.codigo);
+        return;
+    }
+
+    printf("Ingrese nombre del producto: ");
+    leerCadena(nuevo.nombre, sizeof(nuevo.nombre));
+
+    do {
+        nuevo.cantidad = leerEntero("Ingrese cantidad disponible: ");
+        if (nuevo.cantidad < 0) printf("La cantidad no puede ser negativa.\n");
+    } while (nuevo.cantidad < 0);
+
+    do {
+        nuevo.stock_minimo = leerEntero("Ingrese stock minimo permitido (para alertas): ");
+        if (nuevo.stock_minimo < 0) printf("El stock minimo no puede ser negativo.\n");
+    } while (nuevo.stock_minimo < 0);
+
+    while (1) {
+        printf("Ingrese fecha de caducidad (DD MM AAAA): ");
+        if (scanf("%d %d %d", &nuevo.dia_cad, &nuevo.mes_cad, &nuevo.anio_cad) == 3) {
+            limpiarBuffer();
+            if (esFechaValida(nuevo.dia_cad, nuevo.mes_cad, nuevo.anio_cad)) {
+                break;
+            } else {
+                printf("[ERROR] Fecha invalida. Verifique dia, mes y anio.\n");
+            }
+        } else {
+            printf("[ERROR] Formato incorrecto. Ejemplo valido: 25 12 2026\n");
+            limpiarBuffer();
+        }
+    }
+
+    inventario[total_productos++] = nuevo;
+    printf("[OK] Producto '%s' registrado exitosamente.\n", nuevo.nombre);
+}
+
+/* REQ003: Consulta de productos */
+void consultarProductos() {
+    if (total_productos == 0) {
+        printf("\n[INFO] No hay productos registrados en el inventario.\n");
+        return;
+    }
+
+    printf("\n--- CONSULTA DE PRODUCTOS ---\n");
+    printf("1. Listar todos los productos\n");
+    printf("2. Buscar producto por codigo\n");
+    int op = leerEntero("Seleccione una opcion: ");
+
+    if (op == 1) {
+        printf("\n%-12s | %-25s | %-8s | %-8s | %-12s\n",
+               "CODIGO", "NOMBRE", "CANT.", "MINIMO", "CADUCIDAD");
+        printf("--------------------------------------------------------------------------\n");
+        for (int i = 0; i < total_productos; i++) {
+            printf("%-12s | %-25s | %-8d | %-8d | %02d/%02d/%04d\n",
+                   inventario[i].codigo,
+                   inventario[i].nombre,
+                   inventario[i].cantidad,
+                   inventario[i].stock_minimo,
+                   inventario[i].dia_cad,
+                   inventario[i].mes_cad,
+                   inventario[i].anio_cad);
+        }
+    } else if (op == 2) {
+        char codigo[20];
+        printf("Ingrese el codigo del producto: ");
+        leerCadena(codigo, sizeof(codigo));
+
+        int idx = buscarIndicePorCodigo(codigo);
+        if (idx == -1) {
+            printf("[AVISO] No se encontro ningun producto con el codigo '%s'.\n", codigo);
+        } else {
+            Producto p = inventario[idx];
+            printf("\nDetalle del producto:\n");
+            printf("  Codigo:              %s\n", p.codigo);
+            printf("  Nombre:              %s\n", p.nombre);
+            printf("  Cantidad disponible: %d\n", p.cantidad);
+            printf("  Stock minimo:        %d\n", p.stock_minimo);
+            printf("  Fecha de caducidad:  %02d/%02d/%04d\n", p.dia_cad, p.mes_cad, p.anio_cad);
+        }
+    } else {
+        printf("[ERROR] Opcion no valida.\n");
+    }
+}
+
+/* REQ004: Actualizacion de inventario (entradas y salidas) */
+void actualizarInventario() {
+    if (total_productos == 0) {
+        printf("\n[INFO] No hay productos registrados para actualizar.\n");
+        return;
+    }
+
+    char codigo[20];
+    printf("\n--- ACTUALIZACION DE INVENTARIO ---\n");
+    printf("Ingrese el codigo del producto: ");
+    leerCadena(codigo, sizeof(codigo));
+
+    int idx = buscarIndicePorCodigo(codigo);
+    if (idx == -1) {
+        printf("[ERROR] Producto no encontrado.\n");
+        return;
+    }
+
+    printf("Producto: %s | Cantidad actual: %d\n", inventario[idx].nombre, inventario[idx].cantidad);
+    printf("1. Registrar ENTRADA (sumar unidades)\n");
+    printf("2. Registrar SALIDA (restar unidades)\n");
+    int tipo = leerEntero("Seleccione tipo de movimiento: ");
+
+    if (tipo != 1 && tipo != 2) {
+        printf("[ERROR] Tipo de movimiento no valido.\n");
+        return;
+    }
+
+    int unidades = leerEntero("Ingrese cantidad de unidades: ");
+    if (unidades <= 0) {
+        printf("[ERROR] La cantidad debe ser mayor a cero.\n");
+        return;
+    }
+
+    if (tipo == 1) {
+        inventario[idx].cantidad += unidades;
+        printf("[OK] Entrada registrada. Nueva cantidad disponible: %d\n", inventario[idx].cantidad);
+    } else {
+        if (unidades > inventario[idx].cantidad) {
+            printf("[ERROR] Stock insuficiente. No se puede retirar %d unidades (disponibles: %d).\n",
+                   unidades, inventario[idx].cantidad);
+        } else {
+            inventario[idx].cantidad -= unidades;
+            printf("[OK] Salida registrada. Nueva cantidad disponible: %d\n", inventario[idx].cantidad);
+        }
+    }
+}
+
+/* REQ005: Control de caducidad */
+void revisarCaducidad() {
+    if (total_productos == 0) {
+        printf("\n[INFO] No hay productos registrados.\n");
+        return;
+    }
+
+    printf("\n--- CONTROL DE CADUCIDAD (Alerta <= %d dias) ---\n", DIAS_ALERTA_CADUCIDAD);
+    int alertas = 0;
+
+    for (int i = 0; i < total_productos; i++) {
+        int dias = diasHastaCaducidad(inventario[i].dia_cad, inventario[i].mes_cad, inventario[i].anio_cad);
+        if (dias < 0) {
+            printf("[VENCIDO] %s (%s) - Caduco el %02d/%02d/%04d (hace %d dias).\n",
+                   inventario[i].nombre, inventario[i].codigo,
+                   inventario[i].dia_cad, inventario[i].mes_cad, inventario[i].anio_cad, -dias);
+            alertas++;
+        } else if (dias <= DIAS_ALERTA_CADUCIDAD) {
+            printf("[PROXIMO A VENCER] %s (%s) - Vence el %02d/%02d/%04d (en %d dias).\n",
+                   inventario[i].nombre, inventario[i].codigo,
+                   inventario[i].dia_cad, inventario[i].mes_cad, inventario[i].anio_cad, dias);
+            alertas++;
+        }
+    }
+
+    if (alertas == 0) {
+        printf("[OK] Ningun producto esta vencido ni proximo a vencer.\n");
+    }
+}
+
+/* REQ006: Control de existencias bajas */
+void revisarExistenciasBajas() {
+    if (total_productos == 0) {
+        printf("\n[INFO] No hay productos registrados.\n");
+        return;
+    }
+
+    printf("\n--- CONTROL DE EXISTENCIAS BAJAS ---\n");
+    int alertas = 0;
+
+    for (int i = 0; i < total_productos; i++) {
+        if (inventario[i].cantidad < inventario[i].stock_minimo) {
+            printf("[ALERTA STOCK BAJO] %s (%s) - Disponible: %d | Minimo requerido: %d (Requiere reposicion).\n",
+                   inventario[i].nombre, inventario[i].codigo,
+                   inventario[i].cantidad, inventario[i].stock_minimo);
+            alertas++;
+        }
+    }
+
+    if (alertas == 0) {
+        printf("[OK] Todos los productos cuentan con existencias suficientes.\n");
+    }
+}
+
+/* REQ001 & REQ007: Menu principal y salida ordenada */
+int main() {
+    int opcion;
+    char confirmar;
+
+    printf("==================================================\n");
+    printf("   BIENVENIDO AL SISTEMA DE CONTROL DE INVENTARIO \n");
+    printf("==================================================\n");
+
+    do {
+        printf("\n--- MENU PRINCIPAL ---\n");
+        printf("1. Registrar nuevo producto\n");
+        printf("2. Consultar productos\n");
+        printf("3. Actualizar inventario (Entradas / Salidas)\n");
+        printf("4. Revisar fechas de caducidad\n");
+        printf("5. Revisar existencias bajas\n");
+        printf("6. Salir del sistema\n");
+
+        opcion = leerEntero("Seleccione una opcion (1-6): ");
+
+        switch (opcion) {
+            case 1:
+                registrarProducto();
+                break;
+            case 2:
+                consultarProductos();
+                break;
+            case 3:
+                actualizarInventario();
+                break;
+            case 4:
+                revisarCaducidad();
+                break;
+            case 5:
+                revisarExistenciasBajas();
+                break;
+            case 6:
+                printf("Esta seguro que desea salir del sistema? (S/N): ");
+                if (scanf(" %c", &confirmar) == 1) {
+                    limpiarBuffer();
+                    if (confirmar == 'S' || confirmar == 's') {
+                        printf("\nGracias por utilizar el sistema. Hasta pronto!\n");
+                        return 0;
+                    }
+                }
+                break;
+            default:
+                printf("[ERROR] Opcion invalida. Por favor elija entre 1 y 6.\n");
+                break;
+        }
+    } while (1);
+
+    return 0;
+}
