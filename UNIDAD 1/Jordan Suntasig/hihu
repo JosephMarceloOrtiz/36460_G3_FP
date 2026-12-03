@@ -1,0 +1,206 @@
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <ctype.h>
+
+// Inclusiones para crear carpetas según el sistema operativo
+#ifdef _WIN32
+    #include <direct.h>
+    #define CREAR_CARPETA(nombre) _mkdir(nombre)
+#else
+    #include <sys/stat.h>
+    #define CREAR_CARPETA(nombre) mkdir(nombre, 0777)
+#endif
+
+// RF01: Estructura llamada Estudiante
+typedef struct {
+    char id[10];          // 9 caracteres + '\0'
+    char apellidos[60];
+    char nombres[60];
+    char correo[80];
+    float p1, p2, p3;
+    float promedio;
+    char estado[15];      // "APROBADO" o "NO APROBADO"
+} Estudiante;
+
+// Prototipos de funciones
+void limpiarBuffer();
+int validarID(const char *id);
+int validarCorreo(const char *correo);
+float leerNota(const char *etiqueta);
+void registrarEstudiante();
+void mostrarRegistros();
+
+int main() {
+    int opcion;
+
+    // RF07: Crear la carpeta ESTUDIANTE_CRUD al iniciar
+    CREAR_CARPETA("ESTUDIANTE_CRUD");
+
+    do {
+        printf("\n=== GESTION DE ESTUDIANTES (CRUD) ===\n");
+        printf("1. Registrar nuevo estudiante\n");
+        printf("2. Mostrar registros guardados\n");
+        printf("3. Salir\n");
+        printf("Seleccione una opcion: ");
+        
+        if (scanf("%d", &opcion) != 1) {
+            limpiarBuffer();
+            opcion = 0;
+        } else {
+            limpiarBuffer();
+        }
+
+        switch (opcion) {
+            case 1:
+                registrarEstudiante();
+                break;
+            case 2:
+                mostrarRegistros();
+                break;
+            case 3:
+                printf("Saliendo del programa...\n");
+                break;
+            default:
+                printf("Opcion no valida. Intente de nuevo.\n");
+        }
+    } while (opcion != 3);
+
+    return 0;
+}
+
+void limpiarBuffer() {
+    int c;
+    while ((c = getchar()) != '\n' && c != EOF);
+}
+
+// RF02: Exactamente 9 caracteres con formato 'L' + 8 dígitos
+int validarID(const char *id) {
+    if (strlen(id) != 9) return 0;
+    if (id[0] != 'L') return 0;
+
+    for (int i = 1; i < 9; i++) {
+        if (!isdigit((unsigned char)id[i])) {
+            return 0;
+        }
+    }
+    return 1;
+}
+
+// RF04: El correo deberá finalizar en @espe.edu.ec
+int validarCorreo(const char *correo) {
+    const char *dominio = "@espe.edu.ec";
+    size_t lenCorreo = strlen(correo);
+    size_t lenDominio = strlen(dominio);
+
+    if (lenCorreo <= lenDominio) return 0; // Debe haber usuario antes del '@'
+    
+    // Compara el final de la cadena con "@espe.edu.ec"
+    return strcmp(correo + lenCorreo - lenDominio, dominio) == 0;
+}
+
+// RF05: Notas ingresadas una por una y validadas entre 0 y 20
+float leerNota(const char *etiqueta) {
+    float nota;
+    int valido;
+    do {
+        printf("Ingrese nota %s (0 - 20): ", etiqueta);
+        valido = scanf("%f", &nota);
+        limpiarBuffer();
+
+        if (valido != 1 || nota < 0.0f || nota > 20.0f) {
+            printf("Error: La nota debe ser un numero entre 0 y 20.\n");
+            valido = 0;
+        }
+    } while (!valido);
+
+    return nota;
+}
+
+void registrarEstudiante() {
+    Estudiante est;
+
+    // 1. Validar ID (RF02)
+    do {
+        printf("Ingrese ID (formato L + 8 digitos, ej. L00007077): ");
+        fgets(est.id, sizeof(est.id), stdin);
+        est.id[strcspn(est.id, "\n")] = '\0';
+
+        // Si el usuario escribió más de 9 caracteres, limpiar lo que quedó en buffer
+        if (strlen(est.id) == 9 && strchr(est.id, '\n') == NULL) {
+            // Verifica si quedó algo extra en stdin
+            int c = getchar();
+            if (c != '\n' && c != EOF) {
+                limpiarBuffer();
+                est.id[0] = '\0'; // Forzar fallo de validación
+            }
+        }
+
+        if (!validarID(est.id)) {
+            printf("Error: El ID debe empezar con 'L' mayuscula seguida de 8 digitos.\n");
+        }
+    } while (!validarID(est.id));
+
+    // 2. Apellidos y nombres como cadenas de texto (RF03)
+    printf("Ingrese apellidos: ");
+    fgets(est.apellidos, sizeof(est.apellidos), stdin);
+    est.apellidos[strcspn(est.apellidos, "\n")] = '\0';
+
+    printf("Ingrese nombres: ");
+    fgets(est.nombres, sizeof(est.nombres), stdin);
+    est.nombres[strcspn(est.nombres, "\n")] = '\0';
+
+    // 3. Validar correo (RF04)
+    do {
+        printf("Ingrese correo institucional (@espe.edu.ec): ");
+        fgets(est.correo, sizeof(est.correo), stdin);
+        est.correo[strcspn(est.correo, "\n")] = '\0';
+
+        if (!validarCorreo(est.correo)) {
+            printf("Error: El correo debe terminar exactamente en @espe.edu.ec\n");
+        }
+    } while (!validarCorreo(est.correo));
+
+    // 4. Notas P1, P2 y P3 (RF05)
+    est.p1 = leerNota("P1");
+    est.p2 = leerNota("P2");
+    est.p3 = leerNota("P3");
+
+    // 5. Cálculo de promedio y estado con umbral 14 (RF06)
+    est.promedio = (est.p1 + est.p2 + est.p3) / 3.0f;
+    if (est.promedio >= 14.0f) {
+        strcpy(est.estado, "APROBADO");
+    } else {
+        strcpy(est.estado, "NO APROBADO");
+    }
+
+    // 6. Guardar en ESTUDIANTE_CRUD/ESTUDIANTE CRUD.txt sin sobrescribir (RF07 y RF08)
+    // El modo "a" (append) crea el archivo si no existe y agrega al final sin borrar lo anterior
+    FILE *archivo = fopen("ESTUDIANTE_CRUD/ESTUDIANTE CRUD.txt", "a");
+    if (archivo == NULL) {
+        printf("Error critico: No se pudo abrir o crear el archivo.\n");
+        return;
+    }
+
+    fprintf(archivo, "%s | %s | %s | %s | P1: %.2f | P2: %.2f | P3: %.2f | Prom: %.2f | %s\n",
+            est.id, est.apellidos, est.nombres, est.correo,
+            est.p1, est.p2, est.p3, est.promedio, est.estado);
+
+    fclose(archivo);
+    printf("\nRegistro guardado exitosamente. Promedio: %.2f (%s)\n", est.promedio, est.estado);
+}
+
+void mostrarRegistros() {
+    FILE *archivo = fopen("ESTUDIANTE_CRUD/ESTUDIANTE CRUD.txt", "r");
+    if (archivo == NULL) {
+        printf("\nNo hay registros aun o el archivo no existe.\n");
+        return;
+    }
+
+    char linea[300];
+    printf("\n--- LISTADO DE ESTUDIANTES ---\n");
+    while (fgets(linea, sizeof(linea), archivo) != NULL) {
+        printf("%s", linea);
+    }
+    fclose(archivo);
+}
