@@ -1,0 +1,5 @@
+L00465892|Ortiz Chiluiza|Marcelo Ortiz|jmortiz13@espe.edu.ec|20.00|19.00|18.00|19.00|APROBADO
+L00465797|Suntasig Guallichico|Jordan Benjamin|jbsuntasig@espe.edu.ec|18.00|18.00|18.00|18.00|APROBADO
+L00460949|Barros Quishpi|Ronald Sebastian|rsbarros@espe.edu.ec|13.00|13.00|14.00|13.33|NO APROBADO
+L00465797|Suntasig Guallichico|Jordan Benjamin|jbsuntasig@espe.edu.ec|18.00|18.00|18.00|18.00|APROBADO
+L00460949|Barros Quishpi|Ronald Sebastian |rsbarros@espe.edu.ec|13.00|13.00|14.00|13.33|NO APROBADO
