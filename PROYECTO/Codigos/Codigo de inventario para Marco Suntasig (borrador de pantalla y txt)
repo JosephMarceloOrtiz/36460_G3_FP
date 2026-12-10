@@ -1,3 +1,5 @@
+//Realice unas modificaciones al codigo original para que exista un borrador de pantalla y no se acumule los datos en una sola, para evitar confuciones.
+//De igual manera esta integrado la carpeta y archivo txt.
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
