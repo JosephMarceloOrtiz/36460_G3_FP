@@ -21,6 +21,8 @@ typedef struct
     char estado[15];
 } Estudiante;
 
+void limpiarPantalla(void);
+void pausarConsola(void);
 void crearCarpeta(void);
 void limpiarBuffer(void);
 void normalizarID(char id[]);
@@ -34,6 +36,7 @@ void mostrarEstudiante(const Estudiante *e);
 void registrarEstudiante(void);
 void buscarEstudiante(void);
 void actualizarEstudiante(void);
+void eliminarEstudiante(void);
 void mostrarMenu(void);
 
 int main(void)
@@ -44,11 +47,13 @@ int main(void)
 
     do
     {
+        limpiarPantalla();
         mostrarMenu();
         if (scanf("%d", &opcion) != 1)
         {
             limpiarBuffer();
             printf("ERROR: Ingrese un numero valido.\n");
+            pausarConsola();
             opcion = 0;
             continue;
         }
@@ -58,24 +63,47 @@ int main(void)
         {
         case 1:
             registrarEstudiante();
+            limpiarPantalla();
             break;
         case 2:
             buscarEstudiante();
+            pausarConsola();
+            limpiarPantalla();
             break;
         case 3:
             actualizarEstudiante();
+            pausarConsola();
+            limpiarPantalla();
             break;
         case 4:
+            eliminarEstudiante();
+            pausarConsola();
+            limpiarPantalla();
+            break;
+        case 5:
+            limpiarPantalla();
             printf("\nFin del programa.\n");
             break;
         default:
             printf("ERROR: Opcion no valida.\n");
+            pausarConsola();
             break;
         }
 
-    } while (opcion != 4);
+    } while (opcion != 5);
 
     return 0;
+}
+
+void limpiarPantalla(void)
+{
+    system("cls");
+}
+
+void pausarConsola(void)
+{
+    printf("\nPresione ENTER para continuar...");
+    getchar();
 }
 
 void mostrarMenu(void)
@@ -86,7 +114,8 @@ void mostrarMenu(void)
     printf("1. Registrar estudiante\n");
     printf("2. Buscar estudiante por ID\n");
     printf("3. Actualizar estudiante por ID\n");
-    printf("4. Salir\n");
+    printf("4. Eliminar estudiante por ID\n");
+    printf("5. Salir\n");
     printf("Seleccione una opcion: ");
 }
 
@@ -235,6 +264,7 @@ void registrarEstudiante(void)
 
     do
     {
+        limpiarPantalla();
         printf("\n========================================\n");
         printf("      REGISTRO DE ESTUDIANTE ESPE\n");
         printf("========================================\n");
@@ -282,6 +312,7 @@ void registrarEstudiante(void)
         if (archivo == NULL)
         {
             printf("ERROR: No se pudo abrir el archivo.\n");
+            pausarConsola();
             return;
         }
 
@@ -305,6 +336,7 @@ void buscarEstudiante(void)
     Estudiante e;
     int encontrado = 0;
 
+    limpiarPantalla();
     printf("\n========================================\n");
     printf("        BUSCAR ESTUDIANTE POR ID\n");
     printf("========================================\n");
@@ -355,6 +387,7 @@ void actualizarEstudiante(void)
     int encontrado = 0;
     int opCampo;
 
+    limpiarPantalla();
     printf("\n========================================\n");
     printf("       ACTUALIZAR ESTUDIANTE POR ID\n");
     printf("========================================\n");
@@ -390,10 +423,11 @@ void actualizarEstudiante(void)
         if (parsearLinea(linea, &e) && strcmp(e.id, idBuscado) == 0)
         {
             encontrado = 1;
-            mostrarEstudiante(&e);
 
             do
             {
+                limpiarPantalla();
+                mostrarEstudiante(&e);
                 printf("\nQue desea actualizar?\n");
                 printf("1. Apellidos\n");
                 printf("2. Nombres\n");
@@ -409,6 +443,7 @@ void actualizarEstudiante(void)
                 {
                     limpiarBuffer();
                     printf("ERROR: Ingrese un numero valido.\n");
+                    pausarConsola();
                     opCampo = 0;
                     continue;
                 }
@@ -461,6 +496,7 @@ void actualizarEstudiante(void)
                     break;
                 default:
                     printf("ERROR: Opcion no valida.\n");
+                    pausarConsola();
                     break;
                 }
 
@@ -494,3 +530,86 @@ void actualizarEstudiante(void)
     }
 }
 
+void eliminarEstudiante(void)
+{
+    FILE *archivo;
+    FILE *temp;
+    char idBuscado[10];
+    char linea[300];
+    Estudiante e;
+    int encontrado = 0;
+    char confirmar;
+
+    limpiarPantalla();
+    printf("\n========================================\n");
+    printf("        ELIMINAR ESTUDIANTE POR ID\n");
+    printf("========================================\n");
+
+    do
+    {
+        printf("Ingrese ID a eliminar (Ej. L00007077): ");
+        scanf("%9s", idBuscado);
+        limpiarBuffer();
+
+        if (!validarID(idBuscado))
+            printf("ERROR: Formato de ID incorrecto.\n");
+
+    } while (!validarID(idBuscado));
+
+    archivo = fopen(ARCHIVO, "r");
+    if (archivo == NULL)
+    {
+        printf("No existe el archivo de registros todavia.\n");
+        return;
+    }
+
+    temp = fopen(ARCHIVO_TEMP, "w");
+    if (temp == NULL)
+    {
+        fclose(archivo);
+        printf("ERROR: No se pudo crear archivo temporal.\n");
+        return;
+    }
+
+    while (fgets(linea, sizeof(linea), archivo) != NULL)
+    {
+        if (parsearLinea(linea, &e) && strcmp(e.id, idBuscado) == 0)
+        {
+            encontrado = 1;
+            mostrarEstudiante(&e);
+
+            printf("Esta seguro de eliminar este registro? (S/N): ");
+            scanf(" %c", &confirmar);
+            limpiarBuffer();
+
+            if (confirmar == 'S' || confirmar == 's')
+            {
+                printf("Registro eliminado.\n");
+            }
+            else
+            {
+                fputs(linea, temp);
+                printf("Eliminacion cancelada.\n");
+            }
+        }
+        else
+        {
+            fputs(linea, temp);
+        }
+    }
+
+    fclose(archivo);
+    fclose(temp);
+
+    if (!encontrado)
+    {
+        remove(ARCHIVO_TEMP);
+        printf("No se encontro ningun estudiante con ID %s.\n", idBuscado);
+        return;
+    }
+
+    if (remove(ARCHIVO) != 0 || rename(ARCHIVO_TEMP, ARCHIVO) != 0)
+    {
+        printf("ERROR: No se pudo actualizar el archivo principal.\n");
+    }
+}
