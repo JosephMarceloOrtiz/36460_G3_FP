@@ -4,10 +4,12 @@
 #include <ctype.h>
 #include <direct.h>
 
+// Rutas de carpeta, archivo principal y archivo temporal para ediciones/borrados
 #define CARPETA "ESTUDIANTE_CRUD"
 #define ARCHIVO "ESTUDIANTE_CRUD/ESTUDIANTE CRUD.txt"
 #define ARCHIVO_TEMP "ESTUDIANTE_CRUD/temp.txt"
 
+// ESTRUCTURA DE DATOS: Agrupa todos los campos de un estudiante en un solo tipo
 typedef struct
 {
     char id[10];
@@ -21,6 +23,7 @@ typedef struct
     char estado[15];
 } Estudiante;
 
+// Prototipos de funciones modulares
 void limpiarPantalla(void);
 void pausarConsola(void);
 void crearCarpeta(void);
@@ -39,16 +42,20 @@ void actualizarEstudiante(void);
 void eliminarEstudiante(void);
 void mostrarMenu(void);
 
+// Función principal: muestra el menú y dirige cada opción del CRUD
 int main(void)
 {
     int opcion;
 
-    crearCarpeta();
+    crearCarpeta(); // Asegura que exista la carpeta de almacenamiento
 
+    // BUCLE DO-WHILE: Mantiene el menú activo hasta elegir salir (opción 5)
     do
     {
         limpiarPantalla();
         mostrarMenu();
+
+        // CONDICIONAL IF: Verifica que se haya ingresado un número entero válido
         if (scanf("%d", &opcion) != 1)
         {
             limpiarBuffer();
@@ -59,6 +66,7 @@ int main(void)
         }
         limpiarBuffer();
 
+        // CONDICIONAL SWITCH: Ejecuta la operación CRUD elegida por el usuario
         switch (opcion)
         {
         case 1:
@@ -95,17 +103,20 @@ int main(void)
     return 0;
 }
 
+// Limpia la consola en Windows
 void limpiarPantalla(void)
 {
     system("cls");
 }
 
+// Espera a que el usuario pulse ENTER antes de continuar
 void pausarConsola(void)
 {
     printf("\nPresione ENTER para continuar...");
     getchar();
 }
 
+// Imprime las opciones disponibles del sistema CRUD
 void mostrarMenu(void)
 {
     printf("\n========================================\n");
@@ -119,11 +130,13 @@ void mostrarMenu(void)
     printf("Seleccione una opcion: ");
 }
 
+// Crea la carpeta ESTUDIANTE_CRUD si aún no existe
 void crearCarpeta(void)
 {
     _mkdir(CARPETA);
 }
 
+// BUCLE WHILE: Descarta caracteres restantes en el búfer hasta '\n' o EOF
 void limpiarBuffer(void)
 {
     int c;
@@ -132,6 +145,7 @@ void limpiarBuffer(void)
     }
 }
 
+// Cambia la 'l' minúscula inicial por 'L' mayúscula
 void normalizarID(char id[])
 {
     if (id[0] == 'l')
@@ -140,6 +154,7 @@ void normalizarID(char id[])
     }
 }
 
+// Valida formato de ID (9 caracteres: 'L'/'l' seguido de 8 dígitos) y lo normaliza
 int validarID(char id[])
 {
     int i;
@@ -150,6 +165,7 @@ int validarID(char id[])
     if (id[0] != 'L' && id[0] != 'l')
         return 0;
 
+    // BUCLE FOR: Comprueba que las posiciones 1 a 8 sean dígitos numéricos
     for (i = 1; i < 9; i++)
     {
         if (!isdigit((unsigned char)id[i]))
@@ -160,6 +176,7 @@ int validarID(char id[])
     return 1;
 }
 
+// Verifica que el correo sea más largo que el dominio y termine en "@espe.edu.ec"
 int validarCorreo(char correo[])
 {
     char dominio[] = "@espe.edu.ec";
@@ -172,17 +189,20 @@ int validarCorreo(char correo[])
     return strcmp(correo + lc - ld, dominio) == 0;
 }
 
+// Pide una nota y repite hasta recibir un número válido entre 0.0 y 20.0
 float ingresarNota(char mensaje[])
 {
     float nota;
     int leido;
 
+    // BUCLE DO-WHILE: Repite mientras la nota esté fuera del rango permitido
     do
     {
         printf("%s", mensaje);
         leido = scanf("%f", &nota);
         limpiarBuffer();
 
+        // CONDICIONAL IF-ELSE IF: Distingue entre entrada no numérica y fuera de rango
         if (leido != 1)
         {
             printf("ERROR: Ingrese un valor numerico.\n");
@@ -198,6 +218,7 @@ float ingresarNota(char mensaje[])
     return nota;
 }
 
+// Calcula el promedio de las 3 notas y asigna APROBADO (>= 14) o NO APROBADO
 void calcularPromedio(Estudiante *e)
 {
     e->promedio = (e->notaP1 + e->notaP2 + e->notaP3) / 3.0f;
@@ -208,6 +229,7 @@ void calcularPromedio(Estudiante *e)
         strcpy(e->estado, "NO APROBADO");
 }
 
+// Convierte una línea separada por '|' del archivo en una struct Estudiante
 int parsearLinea(const char *linea, Estudiante *e)
 {
     int campos = sscanf(
@@ -223,9 +245,10 @@ int parsearLinea(const char *linea, Estudiante *e)
         &e->promedio,
         e->estado);
 
-    return campos == 9;
+    return campos == 9; // Retorna 1 si se leyeron los 9 campos esperados
 }
 
+// Escribe un registro de estudiante en el archivo con formato separado por '|'
 void guardarLinea(FILE *archivo, const Estudiante *e)
 {
     fprintf(archivo,
@@ -241,6 +264,7 @@ void guardarLinea(FILE *archivo, const Estudiante *e)
             e->estado);
 }
 
+// Imprime en pantalla todos los datos de un estudiante
 void mostrarEstudiante(const Estudiante *e)
 {
     printf("\n----------------------------------------\n");
@@ -256,12 +280,14 @@ void mostrarEstudiante(const Estudiante *e)
     printf("----------------------------------------\n");
 }
 
+// CREATE: Solicita datos, valida, calcula promedio y agrega el registro al archivo
 void registrarEstudiante(void)
 {
     FILE *archivo;
     Estudiante e;
     char continuar;
 
+    // BUCLE DO-WHILE: Permite registrar varios estudiantes seguidos
     do
     {
         limpiarPantalla();
@@ -269,6 +295,7 @@ void registrarEstudiante(void)
         printf("      REGISTRO DE ESTUDIANTE ESPE\n");
         printf("========================================\n");
 
+        // BUCLE DO-WHILE: Solicita el ID hasta que pase validarID()
         do
         {
             printf("Ingrese ID (Ej. L00007077): ");
@@ -280,14 +307,17 @@ void registrarEstudiante(void)
 
         } while (!validarID(e.id));
 
+        // Lee apellidos y quita el '\n' final si existe
         printf("Ingrese apellidos: ");
         fgets(e.apellidos, sizeof(e.apellidos), stdin);
         e.apellidos[strcspn(e.apellidos, "\n")] = '\0';
 
+        // Lee nombres y quita el '\n' final si existe
         printf("Ingrese nombres: ");
         fgets(e.nombres, sizeof(e.nombres), stdin);
         e.nombres[strcspn(e.nombres, "\n")] = '\0';
 
+        // BUCLE DO-WHILE: Solicita el correo institucional hasta que sea válido
         do
         {
             printf("Ingrese correo institucional: ");
@@ -299,6 +329,7 @@ void registrarEstudiante(void)
 
         } while (!validarCorreo(e.correo));
 
+        // Ingresa notas y calcula promedio y estado
         e.notaP1 = ingresarNota("Ingrese Nota P1: ");
         e.notaP2 = ingresarNota("Ingrese Nota P2: ");
         e.notaP3 = ingresarNota("Ingrese Nota P3: ");
@@ -308,6 +339,7 @@ void registrarEstudiante(void)
         printf("\nPromedio: %.2f\n", e.promedio);
         printf("Estado  : %s\n", e.estado);
 
+        // Abre el archivo en modo agregar ("a") para conservar registros previos
         archivo = fopen(ARCHIVO, "a");
         if (archivo == NULL)
         {
@@ -328,6 +360,7 @@ void registrarEstudiante(void)
     } while (continuar == 'S' || continuar == 's');
 }
 
+// READ: Busca un estudiante por ID en el archivo y muestra su ficha si existe
 void buscarEstudiante(void)
 {
     FILE *archivo;
@@ -341,6 +374,7 @@ void buscarEstudiante(void)
     printf("        BUSCAR ESTUDIANTE POR ID\n");
     printf("========================================\n");
 
+    // Valida el ID a buscar
     do
     {
         printf("Ingrese ID a buscar (Ej. L00007077): ");
@@ -352,6 +386,7 @@ void buscarEstudiante(void)
 
     } while (!validarID(idBuscado));
 
+    // Abre el archivo en modo lectura ("r")
     archivo = fopen(ARCHIVO, "r");
     if (archivo == NULL)
     {
@@ -359,6 +394,7 @@ void buscarEstudiante(void)
         return;
     }
 
+    // BUCLE WHILE: Recorre línea por línea hasta hallar coincidencia o fin de archivo
     while (fgets(linea, sizeof(linea), archivo) != NULL)
     {
         if (parsearLinea(linea, &e) && strcmp(e.id, idBuscado) == 0)
@@ -377,6 +413,7 @@ void buscarEstudiante(void)
     }
 }
 
+// UPDATE: Edita campos de un estudiante reescribiendo el contenido vía archivo temporal
 void actualizarEstudiante(void)
 {
     FILE *archivo;
@@ -392,6 +429,7 @@ void actualizarEstudiante(void)
     printf("       ACTUALIZAR ESTUDIANTE POR ID\n");
     printf("========================================\n");
 
+    // Valida el ID del registro a modificar
     do
     {
         printf("Ingrese ID a actualizar (Ej. L00007077): ");
@@ -410,6 +448,7 @@ void actualizarEstudiante(void)
         return;
     }
 
+    // Crea archivo temporal para escribir los registros actualizados
     temp = fopen(ARCHIVO_TEMP, "w");
     if (temp == NULL)
     {
@@ -418,12 +457,14 @@ void actualizarEstudiante(void)
         return;
     }
 
+    // BUCLE WHILE: Copia cada línea al temporal, modificando solo el ID buscado
     while (fgets(linea, sizeof(linea), archivo) != NULL)
     {
         if (parsearLinea(linea, &e) && strcmp(e.id, idBuscado) == 0)
         {
             encontrado = 1;
 
+            // BUCLE DO-WHILE: Menú de edición de campos hasta elegir guardar y salir (8)
             do
             {
                 limpiarPantalla();
@@ -449,6 +490,7 @@ void actualizarEstudiante(void)
                 }
                 limpiarBuffer();
 
+                // CONDICIONAL SWITCH: Actualiza el campo elegido y recalcula promedio si cambia nota
                 switch (opCampo)
                 {
                 case 1:
@@ -462,6 +504,7 @@ void actualizarEstudiante(void)
                     e.nombres[strcspn(e.nombres, "\n")] = '\0';
                     break;
                 case 3:
+                    // BUCLE DO-WHILE: Valida el nuevo correo institucional
                     do
                     {
                         printf("Nuevo correo institucional: ");
@@ -502,17 +545,18 @@ void actualizarEstudiante(void)
 
             } while (opCampo != 8);
 
-            guardarLinea(temp, &e);
+            guardarLinea(temp, &e); // Guarda el registro ya editado en el temporal
         }
         else
         {
-            fputs(linea, temp);
+            fputs(linea, temp); // Conserva intactos los demás registros
         }
     }
 
     fclose(archivo);
     fclose(temp);
 
+    // Si no se halló el ID, elimina el temporal y termina
     if (!encontrado)
     {
         remove(ARCHIVO_TEMP);
@@ -520,6 +564,7 @@ void actualizarEstudiante(void)
         return;
     }
 
+    // Reemplaza el archivo original por el archivo temporal actualizado
     if (remove(ARCHIVO) != 0 || rename(ARCHIVO_TEMP, ARCHIVO) != 0)
     {
         printf("ERROR: No se pudo actualizar el archivo principal.\n");
@@ -530,6 +575,7 @@ void actualizarEstudiante(void)
     }
 }
 
+// DELETE: Elimina un estudiante confirmando antes y reescribiendo sin ese registro
 void eliminarEstudiante(void)
 {
     FILE *archivo;
@@ -545,6 +591,7 @@ void eliminarEstudiante(void)
     printf("        ELIMINAR ESTUDIANTE POR ID\n");
     printf("========================================\n");
 
+    // Valida el ID del estudiante a eliminar
     do
     {
         printf("Ingrese ID a eliminar (Ej. L00007077): ");
@@ -571,6 +618,7 @@ void eliminarEstudiante(void)
         return;
     }
 
+    // BUCLE WHILE: Lee el archivo y omite el registro eliminado si el usuario confirma
     while (fgets(linea, sizeof(linea), archivo) != NULL)
     {
         if (parsearLinea(linea, &e) && strcmp(e.id, idBuscado) == 0)
@@ -582,6 +630,7 @@ void eliminarEstudiante(void)
             scanf(" %c", &confirmar);
             limpiarBuffer();
 
+            // CONDICIONAL IF-ELSE: Omite la línea si confirma, o la conserva si cancela
             if (confirmar == 'S' || confirmar == 's')
             {
                 printf("Registro eliminado.\n");
@@ -608,6 +657,7 @@ void eliminarEstudiante(void)
         return;
     }
 
+    // Reemplaza el archivo original con los registros restantes
     if (remove(ARCHIVO) != 0 || rename(ARCHIVO_TEMP, ARCHIVO) != 0)
     {
         printf("ERROR: No se pudo actualizar el archivo principal.\n");
