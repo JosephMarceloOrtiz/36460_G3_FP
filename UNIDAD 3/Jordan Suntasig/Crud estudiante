@@ -4,9 +4,11 @@
 #include <ctype.h>
 #include <direct.h>
 
+// Constantes para la ruta de la carpeta y el archivo de texto
 #define CARPETA "ESTUDIANTE_CRUD"
 #define ARCHIVO "ESTUDIANTE_CRUD/ESTUDIANTE CRUD.txt"
 
+// ESTRUCTURA DE DATOS: Agrupa toda la información de un estudiante
 typedef struct
 {
     char id[10];
@@ -20,6 +22,7 @@ typedef struct
     char estado[15];
 } Estudiante;
 
+// Prototipos de las funciones del programa
 void crearCarpeta(void);
 void limpiarBuffer(void);
 int validarID(char id[]);
@@ -28,12 +31,14 @@ float ingresarNota(char mensaje[]);
 void calcularPromedio(Estudiante *e);
 void registrarEstudiante(void);
 
+// Función principal: controla el flujo general del programa
 int main()
 {
     char continuar;
 
-    crearCarpeta();
+    crearCarpeta(); // Crea la carpeta donde se guardará el archivo
 
+    // BUCLE DO-WHILE: Repite el registro mientras el usuario responda 'S' o 's'
     do
     {
         registrarEstudiante();
@@ -48,11 +53,13 @@ int main()
     return 0;
 }
 
+// Crea el directorio ESTUDIANTE_CRUD si no existe
 void crearCarpeta(void)
 {
     _mkdir(CARPETA);
 }
 
+// BUCLE WHILE: Limpia caracteres sobrantes en el búfer del teclado
 void limpiarBuffer(void)
 {
     int c;
@@ -61,26 +68,30 @@ void limpiarBuffer(void)
     }
 }
 
+// Valida que el ID tenga 9 caracteres, empiece con 'L' y termine con 8 dígitos
 int validarID(char id[])
 {
     int i;
 
+    // CONDICIONALES IF: Comprueban longitud y letra inicial
     if (strlen(id) != 9)
         return 0;
 
     if (id[0] != 'L' && id[0] != 'l')
         return 0;
 
+    // BUCLE FOR: Verifica que los 8 caracteres siguientes sean números
     for (i = 1; i < 9; i++)
     {
         if (!isdigit(id[i]))
             return 0;
     }
 
-    id[0] = 'L';
+    id[0] = 'L'; // Convierte la 'l' minúscula en 'L' mayúscula
     return 1;
 }
 
+// Valida que el correo tenga usuario y termine exactamente en "@espe.edu.ec"
 int validarCorreo(char correo[])
 {
     char dominio[] = "@espe.edu.ec";
@@ -93,10 +104,12 @@ int validarCorreo(char correo[])
     return strcmp(correo + lc - ld, dominio) == 0;
 }
 
+// Pide una nota y repite hasta que esté dentro del rango válido (0 a 20)
 float ingresarNota(char mensaje[])
 {
     float nota;
 
+    // BUCLE DO-WHILE: Obliga a ingresar un valor válido
     do
     {
         printf("%s", mensaje);
@@ -111,25 +124,29 @@ float ingresarNota(char mensaje[])
     return nota;
 }
 
+// Calcula el promedio de las 3 notas y asigna el estado académico
 void calcularPromedio(Estudiante *e)
 {
     e->promedio = (e->notaP1 + e->notaP2 + e->notaP3) / 3.0;
 
+    // CONDICIONAL IF-ELSE: Define si aprueba (>= 14) o no
     if (e->promedio >= 14)
         strcpy(e->estado, "APROBADO");
     else
         strcpy(e->estado, "NO APROBADO");
 }
 
+// Pide todos los datos, valida entradas, calcula promedio y guarda en el archivo
 void registrarEstudiante(void)
 {
     FILE *archivo;
-    Estudiante e;
+    Estudiante e; // Variable de tipo struct Estudiante
 
     printf("\n========================================\n");
     printf("      REGISTRO DE ESTUDIANTE ESPE\n");
     printf("========================================\n");
 
+    // BUCLE DO-WHILE: Pide el ID hasta que tenga el formato correcto
     do
     {
         printf("Ingrese ID (Ej. L00007077): ");
@@ -141,6 +158,7 @@ void registrarEstudiante(void)
 
     } while (!validarID(e.id));
 
+    // Lectura de apellidos y nombres eliminando el salto de línea final
     printf("Ingrese apellidos: ");
     fgets(e.apellidos, sizeof(e.apellidos), stdin);
     e.apellidos[strcspn(e.apellidos, "\n")] = '\0';
@@ -149,6 +167,7 @@ void registrarEstudiante(void)
     fgets(e.nombres, sizeof(e.nombres), stdin);
     e.nombres[strcspn(e.nombres, "\n")] = '\0';
 
+    // BUCLE DO-WHILE: Pide el correo hasta que tenga el dominio institucional
     do
     {
         printf("Ingrese correo institucional: ");
@@ -160,23 +179,28 @@ void registrarEstudiante(void)
 
     } while (!validarCorreo(e.correo));
 
+    // Ingreso y validación de las tres notas parciales
     e.notaP1 = ingresarNota("Ingrese Nota P1: ");
     e.notaP2 = ingresarNota("Ingrese Nota P2: ");
     e.notaP3 = ingresarNota("Ingrese Nota P3: ");
 
+    // Cálculo del promedio y estado usando puntero a la estructura
     calcularPromedio(&e);
 
     printf("\nPromedio: %.2f\n", e.promedio);
     printf("Estado  : %s\n", e.estado);
 
+    // Abre el archivo en modo agregar ("a") para no borrar registros anteriores
     archivo = fopen(ARCHIVO, "a");
 
+    // CONDICIONAL IF: Verifica si el archivo se abrió correctamente
     if (archivo == NULL)
     {
         printf("ERROR: No se pudo abrir el archivo.\n");
         return;
     }
 
+    // Guarda los datos del estudiante en una línea separados por '|'
     fprintf(archivo,
             "%s|%s|%s|%s|%.2f|%.2f|%.2f|%.2f|%s\n",
             e.id,
@@ -189,7 +213,7 @@ void registrarEstudiante(void)
             e.promedio,
             e.estado);
 
-    fclose(archivo);
+    fclose(archivo); // Cierra el archivo para asegurar el guardado
 
     printf("Registro guardado correctamente.\n");
 }
