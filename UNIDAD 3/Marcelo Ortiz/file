@@ -1,0 +1,460 @@
+#include <stdio.h>   /* Entrada y salida estandar (printf, fgets, getchar) */
+#include <stdlib.h>  /* Utilidades estandar (strtol) */
+#include <string.h>  /* Manipulacion de cadenas (strcmp, strcpy, strcat, strstr, strcspn, strlen) */
+#include <ctype.h>   /* Clasificacion de caracteres (isdigit, isspace) */
+
+#define MAX_ESTUDIANTES 30
+#define TAM_ID 10
+#define TAM_TEXTO 50
+#define TAM_DIRECCION 120
+#define TAM_RESIDENCIA 60
+
+/* Estructura principal que almacena los cinco datos obligatorios de cada estudiante */
+typedef struct {
+    char id[TAM_ID];                  /* ID institucional (ej. L00007077 + '\0') */
+    char apellidos[TAM_TEXTO];        /* Apellidos del estudiante */
+    char nombres[TAM_TEXTO];          /* Nombres del estudiante */
+    char direccion[TAM_DIRECCION];    /* Direccion con posibles espacios */
+    char residencia[TAM_RESIDENCIA];  /* Lugar de residencia (ej. Sangolqui) */
+} Estudiante;
+
+/* Prototipos de funciones */
+void limpiarBuffer(void);
+int esTextoVacio(const char *cadena);
+void leerCadena(char *destino, int tam, const char *mensaje, int obligatoria);
+int leerEnteroMenu(const char *mensaje);
+int validarFormatoID(char *id);
+int buscarPorId(const Estudiante lista[], int total, const char *idBuscado);
+void mostrarEstudiante(const Estudiante *est, int indice);
+void ingresarEstudiante(Estudiante lista[], int *total);
+void consultarEstudiante(const Estudiante lista[], int total);
+void modificarEstudiante(Estudiante lista[], int total);
+void eliminarEstudiante(Estudiante lista[], int *total);
+void listarEstudiantes(const Estudiante lista[], int total);
+void buscarPorResidencia(const Estudiante lista[], int total);
+void mostrarMenu(void);
+
+int main(void) {
+    Estudiante estudiantes[MAX_ESTUDIANTES];
+    int totalEstudiantes = 0;
+    int opcion;
+
+    do {
+        mostrarMenu();
+        opcion = leerEnteroMenu("Seleccione una opcion: ");
+
+        switch (opcion) {
+            case 1:
+                ingresarEstudiante(estudiantes, &totalEstudiantes);
+                break;
+            case 2:
+                consultarEstudiante(estudiantes, totalEstudiantes);
+                break;
+            case 3:
+                modificarEstudiante(estudiantes, totalEstudiantes);
+                break;
+            case 4:
+                eliminarEstudiante(estudiantes, &totalEstudiantes);
+                break;
+            case 5:
+                listarEstudiantes(estudiantes, totalEstudiantes);
+                break;
+            case 6:
+                buscarPorResidencia(estudiantes, totalEstudiantes);
+                break;
+            case 0:
+                printf("\nSaliendo del sistema. Hasta pronto.\n");
+                break;
+            default:
+                printf("\nERROR: Opcion invalida. Ingrese un numero entre 0 y 6.\n");
+                break;
+        }
+    } while (opcion != 0);
+
+    return 0;
+}
+
+/* Recibe: nada.
+   Realiza: descarta cualquier caracter residual en stdin hasta encontrar '\n' o EOF. */
+void limpiarBuffer(void) {
+    int c;
+    while ((c = getchar()) != '\n' && c != EOF) {
+        /* Consumir caracteres sobrantes */
+    }
+}
+
+/* Recibe: puntero constante a una cadena.
+   Realiza: retorna 1 si la cadena esta vacia o solo contiene espacios en blanco; 0 en caso contrario. */
+int esTextoVacio(const char *cadena) {
+    size_t i;
+    if (cadena == NULL || cadena[0] == '\0') {
+        return 1;
+    }
+    for (i = 0; cadena[i] != '\0'; i++) {
+        if (!isspace((unsigned char)cadena[i])) {
+            return 0;
+        }
+    }
+    return 1;
+}
+
+/* Recibe: buffer destino, tamanio maximo del buffer, mensaje a mostrar y bandera de obligatoriedad.
+   Realiza: lee una linea de forma segura con fgets, elimina el salto de linea, garantiza '\0'
+   y repite la lectura si el campo es obligatorio y queda vacio. */
+void leerCadena(char *destino, int tam, const char *mensaje, int obligatoria) {
+    if (destino == NULL || tam <= 1) {
+        return;
+    }
+
+    do {
+        printf("%s", mensaje);
+        if (fgets(destino, tam, stdin) == NULL) {
+            destino[0] = '\0';
+            limpiarBuffer();
+            if (!obligatoria) {
+                return;
+            }
+            printf("ERROR: Entrada invalida. Intente nuevamente.\n");
+            continue;
+        }
+
+        /* Si no se leyo '\n', significa que hubo caracteres extra en la linea */
+        if (strchr(destino, '\n') == NULL) {
+            limpiarBuffer();
+        } else {
+            destino[strcspn(destino, "\n")] = '\0';
+        }
+        destino[tam - 1] = '\0';
+
+        if (obligatoria && esTextoVacio(destino)) {
+            printf("ERROR: Este campo no puede estar vacio. Intente nuevamente.\n");
+        } else {
+            break;
+        }
+    } while (1);
+}
+
+/* Recibe: mensaje para solicitar una opcion numerica.
+   Realiza: lee una linea y la convierte a entero con strtol; retorna -1 si la entrada no es valida. */
+int leerEnteroMenu(const char *mensaje) {
+    char buffer[32];
+    char *fin;
+    long valor;
+
+    printf("%s", mensaje);
+    if (fgets(buffer, sizeof(buffer), stdin) == NULL) {
+        limpiarBuffer();
+        return -1;
+    }
+
+    if (strchr(buffer, '\n') == NULL) {
+        limpiarBuffer();
+    } else {
+        buffer[strcspn(buffer, "\n")] = '\0';
+    }
+
+    if (esTextoVacio(buffer)) {
+        return -1;
+    }
+
+    valor = strtol(buffer, &fin, 10);
+    while (*fin != '\0' && isspace((unsigned char)*fin)) {
+        fin++;
+    }
+    if (*fin != '\0') {
+        return -1;
+    }
+
+    return (int)valor;
+}
+
+/* Recibe: cadena con el ID ingresado (se normaliza la primera letra a 'L' si es 'l' o 'L').
+   Realiza: verifica longitud exacta de 9 caracteres, inicial 'L'/'l' y 8 digitos; retorna 1 si es valido o 0 si no. */
+int validarFormatoID(char *id) {
+    int i;
+    if (id == NULL || strlen(id) != 9) {
+        return 0;
+    }
+    if (id[0] != 'L' && id[0] != 'l') {
+        return 0;
+    }
+    for (i = 1; i < 9; i++) {
+        if (!isdigit((unsigned char)id[i])) {
+            return 0;
+        }
+    }
+    id[0] = 'L';
+    id[9] = '\0';
+    return 1;
+}
+
+/* Recibe: arreglo de estudiantes, cantidad activa de registros y el ID a localizar.
+   Realiza: busca coincidencia exacta con strcmp() y retorna el indice encontrado, o -1 si no existe. */
+int buscarPorId(const Estudiante lista[], int total, const char *idBuscado) {
+    int i;
+    for (i = 0; i < total; i++) {
+        if (strcmp(lista[i].id, idBuscado) == 0) {
+            return i;
+        }
+    }
+    return -1;
+}
+
+/* Recibe: puntero constante a un Estudiante y su posicion en el listado.
+   Realiza: imprime en pantalla los cinco campos del estudiante de forma ordenada. */
+void mostrarEstudiante(const Estudiante *est, int indice) {
+    printf("\n--- Registro #%d ---\n", indice + 1);
+    printf("ID institucional   : %s\n", est->id);
+    printf("Apellidos          : %s\n", est->apellidos);
+    printf("Nombres            : %s\n", est->nombres);
+    printf("Direccion          : %s\n", est->direccion);
+    printf("Lugar de residencia: %s\n", est->residencia);
+}
+
+/* Recibe: arreglo de estudiantes y puntero al total activo de registros.
+   Realiza: valida cupo y formato/duplicidad del ID con strcmp(), lee campos obligatorios y copia los datos con strcpy(). */
+void ingresarEstudiante(Estudiante lista[], int *total) {
+    Estudiante nuevo;
+
+    if (*total >= MAX_ESTUDIANTES) {
+        printf("\nERROR: Se alcanzo el limite maximo de %d estudiantes.\n", MAX_ESTUDIANTES);
+        return;
+    }
+
+    printf("\n=== INGRESAR ESTUDIANTE ===\n");
+    do {
+        leerCadena(nuevo.id, TAM_ID, "Ingrese ID (ej. L00007077): ", 1);
+        if (!validarFormatoID(nuevo.id)) {
+            printf("ERROR: El ID debe tener 9 caracteres: letra L seguida de 8 digitos.\n");
+            continue;
+        }
+        if (buscarPorId(lista, *total, nuevo.id) != -1) {
+            printf("ERROR: Ya existe un estudiante registrado con el ID %s.\n", nuevo.id);
+            /* Forzar repeticion limpiando nuevo.id */
+            nuevo.id[0] = '\0';
+            continue;
+        }
+        break;
+    } while (1);
+
+    leerCadena(nuevo.apellidos, TAM_TEXTO, "Ingrese apellidos: ", 1);
+    leerCadena(nuevo.nombres, TAM_TEXTO, "Ingrese nombres: ", 1);
+    leerCadena(nuevo.direccion, TAM_DIRECCION, "Ingrese direccion: ", 1);
+    leerCadena(nuevo.residencia, TAM_RESIDENCIA, "Ingrese lugar de residencia (ej. Sangolqui): ", 1);
+
+    strcpy(lista[*total].id, nuevo.id);
+    strcpy(lista[*total].apellidos, nuevo.apellidos);
+    strcpy(lista[*total].nombres, nuevo.nombres);
+    strcpy(lista[*total].direccion, nuevo.direccion);
+    strcpy(lista[*total].residencia, nuevo.residencia);
+
+    (*total)++;
+    printf("\nEstudiante registrado correctamente.\n");
+}
+
+/* Recibe: arreglo de estudiantes y total activo de registros.
+   Realiza: solicita un ID, lo busca con strcmp() mediante buscarPorId() y muestra sus datos o un mensaje de no encontrado. */
+void consultarEstudiante(const Estudiante lista[], int total) {
+    char idBuscado[TAM_ID];
+    int pos;
+
+    if (total == 0) {
+        printf("\nNo hay estudiantes registrados en el sistema.\n");
+        return;
+    }
+
+    printf("\n=== CONSULTAR ESTUDIANTE ===\n");
+    leerCadena(idBuscado, TAM_ID, "Ingrese ID a consultar (ej. L00007077): ", 1);
+    if (validarFormatoID(idBuscado)) {
+        pos = buscarPorId(lista, total, idBuscado);
+    } else {
+        /* Permite consultar exactamente lo escrito si no cumplio formato */
+        pos = buscarPorId(lista, total, idBuscado);
+    }
+
+    if (pos == -1) {
+        printf("Estudiante no encontrado.\n");
+    } else {
+        mostrarEstudiante(&lista[pos], pos);
+    }
+}
+
+/* Recibe: arreglo de estudiantes y total activo de registros.
+   Realiza: localiza al estudiante por ID con strcmp(), mantiene fijo el ID y permite actualizar
+   apellidos, nombres, direccion (reemplazo con strcpy() o complemento con strcat()) o residencia. */
+void modificarEstudiante(Estudiante lista[], int total) {
+    char idBuscado[TAM_ID];
+    char bufferTemp[TAM_DIRECCION];
+    int pos;
+    int opMod;
+
+    if (total == 0) {
+        printf("\nNo hay estudiantes registrados para modificar.\n");
+        return;
+    }
+
+    printf("\n=== MODIFICAR ESTUDIANTE ===\n");
+    leerCadena(idBuscado, TAM_ID, "Ingrese ID del estudiante a modificar: ", 1);
+    validarFormatoID(idBuscado);
+
+    pos = buscarPorId(lista, total, idBuscado);
+    if (pos == -1) {
+        printf("Estudiante no encontrado.\n");
+        return;
+    }
+
+    do {
+        mostrarEstudiante(&lista[pos], pos);
+        printf("\nQue campo desea modificar? (ID %s permanece fijo)\n", lista[pos].id);
+        printf("1. Apellidos\n");
+        printf("2. Nombres\n");
+        printf("3. Direccion (reemplazar completa)\n");
+        printf("4. Completar direccion (agregar texto al final)\n");
+        printf("5. Lugar de residencia\n");
+        printf("0. Volver al menu principal\n");
+        opMod = leerEnteroMenu("Seleccione una opcion: ");
+
+        switch (opMod) {
+            case 1:
+                leerCadena(bufferTemp, TAM_TEXTO, "Nuevos apellidos: ", 1);
+                strcpy(lista[pos].apellidos, bufferTemp);
+                printf("Apellidos actualizados.\n");
+                break;
+            case 2:
+                leerCadena(bufferTemp, TAM_TEXTO, "Nuevos nombres: ", 1);
+                strcpy(lista[pos].nombres, bufferTemp);
+                printf("Nombres actualizados.\n");
+                break;
+            case 3:
+                leerCadena(bufferTemp, TAM_DIRECCION, "Nueva direccion: ", 1);
+                strcpy(lista[pos].direccion, bufferTemp);
+                printf("Direccion reemplazada.\n");
+                break;
+            case 4: {
+                size_t lenActual = strlen(lista[pos].direccion);
+                size_t espacioLibre = (TAM_DIRECCION - 1) - lenActual;
+
+                leerCadena(bufferTemp, TAM_DIRECCION, "Texto a agregar (ej. , sector Centro): ", 1);
+                if (strlen(bufferTemp) <= espacioLibre) {
+                    strcat(lista[pos].direccion, bufferTemp);
+                    lista[pos].direccion[TAM_DIRECCION - 1] = '\0';
+                    printf("Direccion completada: %s\n", lista[pos].direccion);
+                } else {
+                    printf("ERROR: No hay espacio suficiente en la direccion (%zu caracteres disponibles).\n", espacioLibre);
+                }
+                break;
+            }
+            case 5:
+                leerCadena(bufferTemp, TAM_RESIDENCIA, "Nuevo lugar de residencia: ", 1);
+                strcpy(lista[pos].residencia, bufferTemp);
+                printf("Lugar de residencia actualizado.\n");
+                break;
+            case 0:
+                printf("Modificacion finalizada.\n");
+                break;
+            default:
+                printf("ERROR: Opcion no valida.\n");
+                break;
+        }
+    } while (opMod != 0);
+}
+
+/* Recibe: arreglo de estudiantes y puntero al total activo de registros.
+   Realiza: busca por ID con strcmp(), solicita confirmacion y, si es afirmativa, desplaza los
+   elementos posteriores una posicion a la izquierda y decrementa el total activo. */
+void eliminarEstudiante(Estudiante lista[], int *total) {
+    char idBuscado[TAM_ID];
+    char confirmacion[16];
+    int pos;
+    int i;
+
+    if (*total == 0) {
+        printf("\nNo hay estudiantes registrados para eliminar.\n");
+        return;
+    }
+
+    printf("\n=== ELIMINAR ESTUDIANTE ===\n");
+    leerCadena(idBuscado, TAM_ID, "Ingrese ID del estudiante a eliminar: ", 1);
+    validarFormatoID(idBuscado);
+
+    pos = buscarPorId(lista, *total, idBuscado);
+    if (pos == -1) {
+        printf("Estudiante no encontrado.\n");
+        return;
+    }
+
+    mostrarEstudiante(&lista[pos], pos);
+    leerCadena(confirmacion, sizeof(confirmacion), "Confirma eliminar este registro? (S/N): ", 1);
+
+    if (confirmacion[0] == 'S' || confirmacion[0] == 's') {
+        for (i = pos; i < (*total) - 1; i++) {
+            lista[i] = lista[i + 1];
+        }
+        (*total)--;
+        printf("Registro eliminado correctamente. Total activo: %d\n", *total);
+    } else {
+        printf("Eliminacion cancelada.\n");
+    }
+}
+
+/* Recibe: arreglo de estudiantes y total activo de registros.
+   Realiza: muestra todos los estudiantes almacenados actualmente en memoria. */
+void listarEstudiantes(const Estudiante lista[], int total) {
+    int i;
+
+    if (total == 0) {
+        printf("\nNo hay estudiantes registrados en memoria.\n");
+        return;
+    }
+
+    printf("\n=== LISTADO DE ESTUDIANTES (%d/%d) ===\n", total, MAX_ESTUDIANTES);
+    for (i = 0; i < total; i++) {
+        mostrarEstudiante(&lista[i], i);
+    }
+}
+
+/* Recibe: arreglo de estudiantes y total activo de registros.
+   Realiza: solicita una subcadena de residencia y muestra todos los estudiantes cuyo campo
+   residencia contenga dicha subcadena mediante strstr(). */
+void buscarPorResidencia(const Estudiante lista[], int total) {
+    char criterio[TAM_RESIDENCIA];
+    int i;
+    int coincidencias = 0;
+
+    if (total == 0) {
+        printf("\nNo hay estudiantes registrados para buscar.\n");
+        return;
+    }
+
+    printf("\n=== BUSCAR POR RESIDENCIA ===\n");
+    leerCadena(criterio, TAM_RESIDENCIA, "Ingrese residencia o subcadena (ej. Sangolqui): ", 1);
+
+    for (i = 0; i < total; i++) {
+        if (strstr(lista[i].residencia, criterio) != NULL) {
+            mostrarEstudiante(&lista[i], i);
+            coincidencias++;
+        }
+    }
+
+    if (coincidencias == 0) {
+        printf("No se encontraron estudiantes con residencia que contenga \"%s\".\n", criterio);
+    } else {
+        printf("\nTotal de coincidencias encontradas: %d\n", coincidencias);
+    }
+}
+
+/* Recibe: nada.
+   Realiza: imprime en pantalla el menu principal de opciones del sistema. */
+void mostrarMenu(void) {
+    printf("\n========================================\n");
+    printf("   SISTEMA DE GESTION DE ESTUDIANTES\n");
+    printf("========================================\n");
+    printf("1. Ingresar estudiante\n");
+    printf("2. Consultar estudiante por ID\n");
+    printf("3. Modificar estudiante\n");
+    printf("4. Eliminar estudiante\n");
+    printf("5. Listar estudiantes\n");
+    printf("6. Buscar por residencia\n");
+    printf("0. Salir\n");
+    printf("========================================\n");
+}
