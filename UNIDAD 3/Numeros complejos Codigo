@@ -1,0 +1,81 @@
+#include <stdio.h>
+#include <math.h>
+
+/* 1. Definición del tipo comp */
+struct complejo {
+    float real;
+    float imag;
+    float mod;
+    float arg;
+};
+typedef struct complejo comp;
+
+/* Prototipos */
+void intercambia_c(comp *in, comp *out);
+float mod_c(comp in);
+float arg_c(comp in);
+void ordena_vec_c(comp v[], int tam);
+
+/* 2. Intercambia dos números complejos */
+void intercambia_c(comp *in, comp *out) {
+    comp aux;
+    aux = *in;
+    *in = *out;
+    *out = aux;
+}
+
+/* 3. Módulo y argumento */
+float mod_c(comp in) {
+    float res = 0;
+    res = sqrt(in.real * in.real + in.imag * in.imag);
+    return res;
+}
+
+float arg_c(comp in) {
+    float res = 0;
+    if (in.real == 0.0f && in.imag == 0.0f) {
+        return 0.0f;
+    }
+    res = atan2(in.imag, in.real); /* Más seguro que atan(imag/real) en cuadrantes y real == 0 */
+    return res;
+}
+
+/* 4. Ordena un vector de complejos de menor a mayor módulo (burbuja) */
+void ordena_vec_c(comp v[], int tam) {
+    int i, j, flag = 1;
+    for (i = 0; i < tam && flag == 1; i++) {
+        flag = 0;
+        for (j = 0; j < tam - i - 1; j++) {
+            if (mod_c(v[j]) > mod_c(v[j + 1])) {
+                intercambia_c(&v[j], &v[j + 1]);
+                flag = 1;
+            }
+        }
+    }
+}
+
+int main(void) {
+    comp v[4] = {
+        {3.0f, 4.0f, 0.0f, 0.0f},   /* módulo 5 */
+        {1.0f, 0.0f, 0.0f, 0.0f},   /* módulo 1 */
+        {0.0f, 2.0f, 0.0f, 0.0f},   /* módulo 2 */
+        {-3.0f, -4.0f, 0.0f, 0.0f}  /* módulo 5 */
+    };
+    int tam = 4;
+
+    /* Calcular módulo y argumento antes de ordenar */
+    for (int i = 0; i < tam; i++) {
+        v[i].mod = mod_c(v[i]);
+        v[i].arg = arg_c(v[i]);
+    }
+
+    ordena_vec_c(v, tam);
+
+    printf("Vector ordenado de menor a mayor modulo:\n");
+    for (int i = 0; i < tam; i++) {
+        printf("z[%d] = %.2f + %.2fj | mod = %.2f | arg = %.4f rad\n",
+               i, v[i].real, v[i].imag, v[i].mod, v[i].arg);
+    }
+
+    return 0;
+}
